@@ -4,28 +4,28 @@
 class AntigravityCli < Formula
   desc "Google Antigravity CLI (agy)"
   homepage "https://antigravity.google/"
-  version "1.5.18"
+  version "1.5.20"
   license :cannot_represent
 
   on_macos do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.18-6386224290725888/darwin-arm/cli_mac_arm64.tar.gz"
-      sha256 "f154fdbe81885c36565b74615a9ef6c7c92fb9c2bc29acb0a300bc5990691871"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/darwin-arm/cli_mac_arm64.tar.gz"
+      sha256 "361b26b1425890022e53d38c8ad5744fe769ead87cc1ec81c722f2c8d1ee7d2e"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.18-6386224290725888/darwin-x64/cli_mac_x64.tar.gz"
-      sha256 "113e058df8c3e488c90f64ebb1dbdf7763ca01af7027ecfd73ae189f3c530366"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/darwin-x64/cli_mac_x64.tar.gz"
+      sha256 "57f24d7068cf49f023759a3f930cd9aabc40e973b754d300d2a7191bbec1e13a"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.18-6386224290725888/linux-arm/cli_linux_arm64.tar.gz"
-      sha256 "97799abac91ba0b29b77598b62f903b866461da17680263a182fef2cb796ab0d"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm/cli_linux_arm64.tar.gz"
+      sha256 "561694715657ff8d3e790fd723de0a5e8be624e95f8b839f171cbafdf334ab9b"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.18-6386224290725888/linux-x64/cli_linux_x64.tar.gz"
-      sha256 "a4960723ed9cf5b5ac72ed541db8df4d62741795261eb93a4681006ccb23d5ad"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64/cli_linux_x64.tar.gz"
+      sha256 "7a29d559fed896471a846e067023eee84e4bed60654f1dd0c9e00f70671565eb"
     end
   end
 

@@ -4,28 +4,28 @@
 class AntigravityCli < Formula
   desc "Google Antigravity CLI (agy)"
   homepage "https://antigravity.google/"
-  version "1.5.20"
+  version "1.5.21"
   license :cannot_represent
 
   on_macos do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/darwin-arm/cli_mac_arm64.tar.gz"
-      sha256 "361b26b1425890022e53d38c8ad5744fe769ead87cc1ec81c722f2c8d1ee7d2e"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.21-6662629461196800/darwin-arm/cli_mac_arm64.tar.gz"
+      sha256 "e16448a245531879074e2959eb03b181defa25f5b8e70dfb5b2d7a0e9fac1342"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/darwin-x64/cli_mac_x64.tar.gz"
-      sha256 "57f24d7068cf49f023759a3f930cd9aabc40e973b754d300d2a7191bbec1e13a"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.21-6662629461196800/darwin-x64/cli_mac_x64.tar.gz"
+      sha256 "ca6cfe6b56f4a151da33772b29df55b17c634df5a417463f78aaac9c29bf2be1"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-arm/cli_linux_arm64.tar.gz"
-      sha256 "561694715657ff8d3e790fd723de0a5e8be624e95f8b839f171cbafdf334ab9b"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.21-6662629461196800/linux-arm/cli_linux_arm64.tar.gz"
+      sha256 "e12d1b26e0da0010b0fe1a83f5934e3a335be287cd909128f81d91ecb0473400"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.20-6722198040346624/linux-x64/cli_linux_x64.tar.gz"
-      sha256 "7a29d559fed896471a846e067023eee84e4bed60654f1dd0c9e00f70671565eb"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.21-6662629461196800/linux-x64/cli_linux_x64.tar.gz"
+      sha256 "45c992ac7a08475fe895a4fc7cbb865f62d8454027f2f5174a5902c4621b426b"
     end
   end
 

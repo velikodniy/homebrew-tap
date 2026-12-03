@@ -4,28 +4,28 @@
 class AntigravityCli < Formula
   desc "Google Antigravity CLI (agy)"
   homepage "https://antigravity.google/"
-  version "1.5.22"
+  version "1.5.23"
   license :cannot_represent
 
   on_macos do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/darwin-arm/cli_mac_arm64.tar.gz"
-      sha256 "41c133a87705e7ac33c5cb79f180c57ab1749468874fc11d1517f4e2b5f7e3ef"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.23-4790387785728000/darwin-arm/cli_mac_arm64.tar.gz"
+      sha256 "98bd322ad95bb05f874082d401d6948ccc1cf653333b4c3e9e0235f4f51da407"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/darwin-x64/cli_mac_x64.tar.gz"
-      sha256 "f370a68c102cc68f315c460b7e88770323e252787f20719c783d8ee954bc07de"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.23-4790387785728000/darwin-x64/cli_mac_x64.tar.gz"
+      sha256 "c71caa59a73d76a3fe06062dfed8ed3772366f76716d70f3933aadc109a7650f"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/linux-arm/cli_linux_arm64.tar.gz"
-      sha256 "e30a9c3967d83cbd133db82270f2f594cecf2d69b015d233687c0b9554478df1"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.23-4790387785728000/linux-arm/cli_linux_arm64.tar.gz"
+      sha256 "ddfafac9ff4370d5d47b62ce941c54489c2baa3d9dfce941807abe98102e9bd9"
     end
     on_intel do
-      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608/linux-x64/cli_linux_x64.tar.gz"
-      sha256 "20bb40340b92eaa59adac40b4b7afa02da0d10eed87faeac46d89bea009c648b"
+      url "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.23-4790387785728000/linux-x64/cli_linux_x64.tar.gz"
+      sha256 "c393f8dbcfc97c1b240b7475500ae18779e84036169b388fabd13f19e29f955c"
     end
   end
 

@@ -8,23 +8,23 @@ class Opencode < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-darwin-arm64.zip"
-      sha256 "95a6c89aa5e6a73ba96ce74ac991c2a9069e15dee55b06abc3ef0b8c8bcc952e"
+      url "https://github.com/anomalyco/opencode/releases/download/v2.5.0/opencode-darwin-arm64.zip"
+      sha256 "992307bd3be830513e7b4825865e2b73b26f246231aec5fe13f21f09297744e8"
     end
     on_intel do
-      url "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-darwin-x64.zip"
-      sha256 "ecf2329ac511fa2f70931035a0e978c599d0c5691bcc6151275af1899c727129"
+      url "https://github.com/anomalyco/opencode/releases/download/v2.5.0/opencode-darwin-x64.zip"
+      sha256 "521fc6ab35719bae8a7e2713f7ad990db857b1798b324dce88e49923890cbaf6"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-linux-arm64.tar.gz"
-      sha256 "80cc40d5e38bdd55b70582cb640b94a2f66d336868d3683d1265304119df65b1"
+      url "https://github.com/anomalyco/opencode/releases/download/v2.5.0/opencode-linux-arm64.tar.gz"
+      sha256 "23ca0076a63c187405eb16a659cb4de319200b16d022915baa84fda5f759836c"
     end
     on_intel do
-      url "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-linux-x64.tar.gz"
-      sha256 "fea03236fe825c9fcdebe879dc227d88031580656769fb38742ccdd7cce90fa9"
+      url "https://github.com/anomalyco/opencode/releases/download/v2.5.0/opencode-linux-x64.tar.gz"
+      sha256 "2f98ccdfaeb230b02cefc2088cf550bd35bc4e25118d1e4def4da953acd3e128"
     end
   end
 

@@ -8,23 +8,23 @@ class CgtTool < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.2/cgt-tool-macos-aarch64"
-      sha256 "e826bf5f0027568f4ae09296918c344e4ff488f3c7648986e09f1e7c3cd26418"
+      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.4/cgt-tool-macos-aarch64"
+      sha256 "728251379526ae09f80451a81effb6b7d507626447ab581079e0b062924b12e0"
     end
     on_intel do
-      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.2/cgt-tool-macos-x86_64"
-      sha256 "e7f7893fa70404c4563a9f2df9c361c528136cdd717c3d5c5e715cab0fbb44d2"
+      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.4/cgt-tool-macos-x86_64"
+      sha256 "33dd57ab1c7a9e7affb1a8e3bc09005b67006d8184390da4122bdf7201ad26ea"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.2/cgt-tool-linux-aarch64"
-      sha256 "50368ab96b5f4d4d9ea76b972cf989281e7761714995772cdfd64489aecd0217"
+      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.4/cgt-tool-linux-aarch64"
+      sha256 "acb06d90d0005dd8237975689848f32dbaf71327d9dba1ded0736093f3960d93"
     end
     on_intel do
-      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.2/cgt-tool-linux-x86_64"
-      sha256 "e5903049f960651ea71dd7121a7c7e4bb1c1a6997462662c304fa5015a2af350"
+      url "https://github.com/velikodniy/cgt-tool/releases/download/v0.17.4/cgt-tool-linux-x86_64"
+      sha256 "3412de8d1f42286251fbadd26e458248478906a47e9fee5a9c214c7eb0d3b7c4"
     end
   end
 

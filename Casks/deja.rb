@@ -1,6 +1,6 @@
 cask "deja" do
-  version "0.1.0"
-  sha256 "02aad7efbf9d0e401e4cf468571dcc8db663f1c58de3770d2d66876278561d6d"
+  version "0.2.0"
+  sha256 "03ea4c9c948d1e7bbbd7c53cc7365315e936c5063a8894afb7cf5e03e05ce8c3"
 
   url "https://github.com/velikodniy/deja/releases/download/v#{version}/Deja_#{version}_universal.dmg"
   name "Deja"

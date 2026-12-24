@@ -208,6 +208,8 @@ jobs:
     steps:
       - name: Checkout tap repository
         uses: actions/checkout@v7
+        with:
+          ref: main
       - name: Update formula
         shell: bash
         env:

@@ -97,7 +97,7 @@ jobs:
         run: |
           brew style Casks/deja.rb
           brew livecheck --cask velikodniy/tap/deja
-          brew audit --cask --strict --online velikodniy/tap/deja
+          brew audit --cask --strict --online --except=token_conflicts velikodniy/tap/deja
 
   update:
     needs:

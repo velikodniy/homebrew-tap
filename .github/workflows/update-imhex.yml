@@ -136,7 +136,7 @@ jobs:
   validate:
     needs: metadata
     if: needs.metadata.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_validate)
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 20
     permissions:
       actions: read

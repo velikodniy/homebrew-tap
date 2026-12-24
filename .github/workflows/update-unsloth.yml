@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "30 1 * * *"
   workflow_dispatch:
+    inputs:
+      force_validate:
+        description: "Run validation even if already up to date"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: update-unsloth
@@ -16,9 +22,14 @@ jobs:
     permissions:
       contents: read
     outputs:
+      changed: ${{ steps.diff.outputs.changed }}
       version: ${{ steps.release.outputs.version }}
       sha256: ${{ steps.release.outputs.sha256 }}
     steps:
+      - name: Checkout tap repository without credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Get latest Unsloth Desktop release
         id: release
         shell: bash
@@ -65,9 +76,27 @@ jobs:
             printf 'sha256=%s\n' "$SHA256"
           } >> "$GITHUB_OUTPUT"
           printf 'Latest release: %s\n' "$VERSION"
+      - name: Check if cask changed
+        id: diff
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update-unsloth-cask.py "$VERSION" "$SHA256"
+          if git diff --quiet -- Casks/unsloth.rb; then
+            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
+            printf 'Casks/unsloth.rb is already up to date.\n'
+          else
+            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
+            printf 'Casks/unsloth.rb has updates:\n'
+            git diff -- Casks/unsloth.rb
+          fi
 
   validate:
     needs: metadata
+    if: needs.metadata.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_validate)
     runs-on: macos-26
     timeout-minutes: 20
     permissions:
@@ -97,6 +126,7 @@ jobs:
     needs:
       - metadata
       - validate
+    if: needs.metadata.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

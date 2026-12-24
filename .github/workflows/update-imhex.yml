@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
+    inputs:
+      force_validate:
+        description: "Run validation even if already up to date"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: update-imhex
@@ -16,10 +22,15 @@ jobs:
     permissions:
       contents: read
     outputs:
+      changed: ${{ steps.diff.outputs.changed }}
       version: ${{ steps.release.outputs.version }}
       sha256_arm64: ${{ steps.release.outputs.sha256_arm64 }}
       sha256_intel: ${{ steps.release.outputs.sha256_intel }}
     steps:
+      - name: Checkout tap repository without credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Get latest ImHex release
         id: release
         env:
@@ -101,9 +112,28 @@ jobs:
             printf 'sha256_intel=%s\n' "$SHA256_INTEL"
           } >> "$GITHUB_OUTPUT"
           printf 'Latest release: %s\n' "$VERSION"
+      - name: Check if cask changed
+        id: diff
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256_ARM64: ${{ steps.release.outputs.sha256_arm64 }}
+          SHA256_INTEL: ${{ steps.release.outputs.sha256_intel }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update-imhex-cask.py "$VERSION" "$SHA256_ARM64" "$SHA256_INTEL"
+          if git diff --quiet -- Casks/imhex.rb; then
+            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
+            printf 'Casks/imhex.rb is already up to date.\n'
+          else
+            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
+            printf 'Casks/imhex.rb has updates:\n'
+            git diff -- Casks/imhex.rb
+          fi
 
   validate:
     needs: metadata
+    if: needs.metadata.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_validate)
     runs-on: macos-26
     timeout-minutes: 20
     permissions:
@@ -134,6 +164,7 @@ jobs:
     needs:
       - metadata
       - validate
+    if: needs.metadata.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

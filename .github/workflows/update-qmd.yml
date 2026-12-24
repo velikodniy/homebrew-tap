@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
+    inputs:
+      force_validate:
+        description: "Run validation even if already up to date"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: update-qmd
@@ -15,10 +21,15 @@ jobs:
     permissions:
       contents: read
     outputs:
+      changed: ${{ steps.diff.outputs.changed }}
       version: ${{ steps.npm-package.outputs.version }}
       tarball_url: ${{ steps.npm-package.outputs.tarball_url }}
       sha256: ${{ steps.npm-package.outputs.sha256 }}
     steps:
+      - name: Checkout tap repository without credentials
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Get latest npm package
         id: npm-package
         shell: bash
@@ -59,10 +70,28 @@ jobs:
             printf 'sha256=%s\n' "$SHA256"
           } >> "$GITHUB_OUTPUT"
           printf 'Latest release: %s\n' "$VERSION"
+      - name: Check if formula changed
+        id: diff
+        shell: bash
+        env:
+          TARBALL_URL: ${{ steps.npm-package.outputs.tarball_url }}
+          SHA256: ${{ steps.npm-package.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update-qmd-formula.py "$TARBALL_URL" "$SHA256"
+          if git diff --quiet -- Formula/qmd.rb; then
+            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
+            printf 'Formula/qmd.rb is already up to date.\n'
+          else
+            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
+            printf 'Formula/qmd.rb has updates:\n'
+            git diff -- Formula/qmd.rb
+          fi
 
   validate:
     name: validate (${{ matrix.os }})
     needs: metadata
+    if: needs.metadata.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_validate)
     strategy:
       fail-fast: false
       matrix:
@@ -159,6 +188,7 @@ jobs:
     needs:
       - metadata
       - validate
+    if: needs.metadata.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

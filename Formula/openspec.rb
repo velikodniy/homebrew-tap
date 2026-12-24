@@ -4,7 +4,7 @@
 class Openspec < Formula
   desc "Spec-driven development for AI coding assistants"
   homepage "https://openspec.dev"
-  url "https://registry.npmjs.org/@fission-ai/openspec/-/openspec-@fission-ai/openspec@2.3.0.tgz"
+  url "https://registry.npmjs.org/@fission-ai/openspec/-/openspec-2.4.2.tgz"
   sha256 "310de1f7a71a674aa4573ad4a34b06bc4e9ee5951e4a29d2e0ebbd6ff7ecac3d"
   license "MIT"
 

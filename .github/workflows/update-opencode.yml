@@ -2,29 +2,60 @@ name: Update OpenCode Formula
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "37 0 * * *"
   workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-opencode
+  cancel-in-progress: false
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout tap repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Get latest GitHub release
         id: github-release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+
           RELEASE_JSON="$(gh api repos/anomalyco/opencode/releases/latest)"
-          TAG_NAME="$(echo "$RELEASE_JSON" | jq -r '.tag_name')"
+          TAG_NAME="$(
+            jq -er '
+              select(.draft == false and .prerelease == false)
+              | .tag_name
+              | select(type == "string")
+              | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"))
+            ' <<< "$RELEASE_JSON"
+          )"
           VERSION="${TAG_NAME#v}"
           printf 'Latest release: %s\n' "$VERSION"
 
           get_sha() {
-            echo "$RELEASE_JSON" | jq -r --arg name "$1" '.assets[] | select(.name == $name) | .digest' | sed 's/sha256://'
+            local asset_name="$1" sha
+            sha="$(
+              jq -er --arg name "$asset_name" '
+                [.assets[] | select(.name == $name)]
+                | select(length == 1)
+                | .[0].digest
+                | select(type == "string")
+                | sub("^sha256:"; "")
+              ' <<< "$RELEASE_JSON"
+            )"
+            if [[ ! "$sha" =~ ^[a-f0-9]{64}$ ]]; then
+              printf 'Invalid SHA-256 for %s: %s\n' "$asset_name" "$sha" >&2
+              return 1
+            fi
+            printf '%s' "$sha"
           }
 
           SHA_DARWIN_ARM64="$(get_sha 'opencode-darwin-arm64.zip')"
@@ -40,6 +71,7 @@ jobs:
             printf 'sha_linux_x64=%s\n' "$SHA_LINUX_X64"
           } >> "$GITHUB_OUTPUT"
       - name: Update formula
+        shell: bash
         env:
           VERSION: ${{ steps.github-release.outputs.version }}
           SHA_DARWIN_ARM64: ${{ steps.github-release.outputs.sha_darwin_arm64 }}
@@ -47,11 +79,14 @@ jobs:
           SHA_LINUX_ARM64: ${{ steps.github-release.outputs.sha_linux_arm64 }}
           SHA_LINUX_X64: ${{ steps.github-release.outputs.sha_linux_x64 }}
         run: |
-          sed -i "s|/v[0-9.]*/opencode-|/v${VERSION}/opencode-|g" Formula/opencode.rb
+          set -euo pipefail
+
+          sed -i "s|/v[^/]*/opencode-|/v${VERSION}/opencode-|g" Formula/opencode.rb
           sed -i "/opencode-darwin-arm64.zip/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_DARWIN_ARM64}\"|}" Formula/opencode.rb
           sed -i "/opencode-darwin-x64.zip/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_DARWIN_X64}\"|}" Formula/opencode.rb
           sed -i "/opencode-linux-arm64.tar.gz/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_LINUX_ARM64}\"|}" Formula/opencode.rb
           sed -i "/opencode-linux-x64.tar.gz/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_LINUX_X64}\"|}" Formula/opencode.rb
+          git diff --check -- Formula/opencode.rb
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v7
         with:

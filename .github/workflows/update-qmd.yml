@@ -2,7 +2,7 @@ name: Update qmd Formula
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "11 0 * * *"
   workflow_dispatch:
     inputs:
       force_validate:
@@ -11,13 +11,16 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 concurrency:
   group: update-qmd
   cancel-in-progress: false
 
 jobs:
   metadata:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -27,15 +30,19 @@ jobs:
       sha256: ${{ steps.npm-package.outputs.sha256 }}
     steps:
       - name: Checkout tap repository without credentials
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Get latest npm package
         id: npm-package
         shell: bash
         run: |
-          set -o pipefail
-          PACKAGE_JSON="$(curl -fsSL https://registry.npmjs.org/@tobilu/qmd/latest)"
+          set -euo pipefail
+          PACKAGE_JSON="$(
+            curl -fsSL --retry 3 --retry-all-errors \
+              --connect-timeout 20 --max-time 60 \
+              https://registry.npmjs.org/@tobilu/qmd/latest
+          )"
           VERSION="$(
             jq -er '
               .version
@@ -57,7 +64,8 @@ jobs:
 
           TARBALL_PATH="$(mktemp)"
           trap 'rm -f "$TARBALL_PATH"' EXIT
-          curl -fsSL "$TARBALL_URL" -o "$TARBALL_PATH"
+          curl -fsSL --retry 3 --retry-all-errors \
+            --connect-timeout 20 --max-time 120 "$TARBALL_URL" -o "$TARBALL_PATH"
           SHA256="$(sha256sum "$TARBALL_PATH" | awk '{print $1}')"
           if [[ ! "$SHA256" =~ ^[a-f0-9]{64}$ ]]; then
             printf 'Invalid SHA-256: %s\n' "$SHA256" >&2
@@ -112,17 +120,18 @@ jobs:
       contents: read
     steps:
       - name: Checkout tap repository without credentials
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@2026.08.31.1
+        uses: Homebrew/actions/setup-homebrew@2026.12.21.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install Intel Node fallback
         if: matrix.node_tap == 'velikodniy/tap'
         shell: bash
         run: |
+          set -euo pipefail
           while IFS= read -r formula; do
             case "$formula" in
               node@*) brew unlink "$formula" ;;
@@ -148,15 +157,18 @@ jobs:
           NODE
           brew test velikodniy/tap/node
       - name: Update formula
+        shell: bash
         env:
           TARBALL_URL: ${{ needs.metadata.outputs.tarball_url }}
           SHA256: ${{ needs.metadata.outputs.sha256 }}
         run: python3 .github/scripts/update-qmd-formula.py "$TARBALL_URL" "$SHA256"
       - name: Validate formula
+        shell: bash
         env:
           EXPECTED_NODE_DEPENDENCY: ${{ matrix.node_dependency }}
           EXPECTED_NODE_TAP: ${{ matrix.node_tap }}
         run: |
+          set -euo pipefail
           brew style Formula/qmd.rb
 
           NODE_DEPENDENCY="$(
@@ -189,13 +201,15 @@ jobs:
       - metadata
       - validate
     if: needs.metadata.outputs.changed == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - name: Checkout tap repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Update formula
+        shell: bash
         env:
           TARBALL_URL: ${{ needs.metadata.outputs.tarball_url }}
           SHA256: ${{ needs.metadata.outputs.sha256 }}
@@ -203,6 +217,7 @@ jobs:
       - name: Verify constrained change
         shell: bash
         run: |
+          set -euo pipefail
           CHANGED_FILES="$(git status --short --untracked-files=all)"
           if [[ -n "$CHANGED_FILES" && "$CHANGED_FILES" != " M Formula/qmd.rb" ]]; then
             printf 'Unexpected working tree changes:\n%s\n' "$CHANGED_FILES" >&2

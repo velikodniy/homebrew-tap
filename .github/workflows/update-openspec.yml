@@ -2,44 +2,85 @@ name: Update OpenSpec Formula
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "23 0 * * *"
   workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-openspec
+  cancel-in-progress: false
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout tap repository
-        uses: actions/checkout@v6
-      - name: Get latest GitHub release
-        id: github-release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG_NAME="$(gh api repos/Fission-AI/OpenSpec/releases/latest -q '.tag_name')"
-          VERSION="${TAG_NAME#v}"
-          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
-          printf 'Latest release: %s\n' "$VERSION"
-      - name: Get npm package URL and SHA256
+        uses: actions/checkout@v7
+      - name: Get latest npm package
         id: npm-package
+        shell: bash
         run: |
-          VERSION="${{ steps.github-release.outputs.version }}"
-          TARBALL_URL="https://registry.npmjs.org/@fission-ai/openspec/-/openspec-${VERSION}.tgz"
-          SHA256="$(curl -sL "$TARBALL_URL" | sha256sum | awk '{print $1}')"
-          printf 'sha256=%s\n' "$SHA256" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+
+          PACKAGE_JSON="$(
+            curl -fsSL --retry 3 --retry-all-errors \
+              --connect-timeout 20 --max-time 60 \
+              https://registry.npmjs.org/@fission-ai/openspec/latest
+          )"
+          VERSION="$(
+            jq -er '
+              .version
+              | select(type == "string")
+              | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"))
+            ' <<< "$PACKAGE_JSON"
+          )"
+          TARBALL_URL="$(
+            jq -er '
+              .dist.tarball
+              | select(type == "string" and length > 0)
+            ' <<< "$PACKAGE_JSON"
+          )"
+          EXPECTED_TARBALL_URL="https://registry.npmjs.org/@fission-ai/openspec/-/openspec-${VERSION}.tgz"
+          if [[ "$TARBALL_URL" != "$EXPECTED_TARBALL_URL" ]]; then
+            printf 'Unexpected tarball URL: %s\n' "$TARBALL_URL" >&2
+            exit 1
+          fi
+
+          TARBALL_PATH="$(mktemp)"
+          trap 'rm -f "$TARBALL_PATH"' EXIT
+          curl -fsSL --retry 3 --retry-all-errors \
+            --connect-timeout 20 --max-time 120 "$TARBALL_URL" -o "$TARBALL_PATH"
+          SHA256="$(sha256sum "$TARBALL_PATH" | awk '{print $1}')"
+          if [[ ! "$SHA256" =~ ^[a-f0-9]{64}$ ]]; then
+            printf 'Invalid SHA-256: %s\n' "$SHA256" >&2
+            exit 1
+          fi
+
+          {
+            printf 'version=%s\n' "$VERSION"
+            printf 'tarball_url=%s\n' "$TARBALL_URL"
+            printf 'sha256=%s\n' "$SHA256"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Latest release: %s\n' "$VERSION"
       - name: Update formula
+        shell: bash
         env:
-          VERSION: ${{ steps.github-release.outputs.version }}
+          TARBALL_URL: ${{ steps.npm-package.outputs.tarball_url }}
           SHA256: ${{ steps.npm-package.outputs.sha256 }}
         run: |
-          sed -i "s|openspec-[0-9.]*\.tgz|openspec-${VERSION}.tgz|" Formula/openspec.rb
-          sed -i "s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA256}\"|" Formula/openspec.rb
+          set -euo pipefail
+
+          sed -i "s|^  url \"https://registry\.npmjs\.org/@fission-ai/openspec/-/openspec-[^\"]*\.tgz\"$|  url \"${TARBALL_URL}\"|" Formula/openspec.rb
+          sed -i "s|^  sha256 \"[a-f0-9]*\"$|  sha256 \"${SHA256}\"|" Formula/openspec.rb
+          git diff --check -- Formula/openspec.rb
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v7
         with:
-          commit_message: "Update openspec to ${{ steps.github-release.outputs.version }}"
+          commit_message: "Update openspec to ${{ steps.npm-package.outputs.version }}"
           file_pattern: Formula/openspec.rb
           commit_user_name: github-actions[bot]
           commit_user_email: github-actions[bot]@users.noreply.github.com

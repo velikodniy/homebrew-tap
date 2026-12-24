@@ -5,43 +5,78 @@ on:
     types:
       - cgt-tool-release
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "13 3 * * *"
   workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-cgt-tool
+  cancel-in-progress: false
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout tap repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Get latest GitHub release
         id: github-release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG_NAME="$(gh api repos/velikodniy/cgt-tool/releases/latest -q '.tag_name')"
+          set -euo pipefail
+
+          RELEASE_JSON="$(gh api repos/velikodniy/cgt-tool/releases/latest)"
+          TAG_NAME="$(
+            jq -er '
+              select(.draft == false and .prerelease == false)
+              | .tag_name
+              | select(type == "string")
+              | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"))
+            ' <<< "$RELEASE_JSON"
+          )"
           VERSION="${TAG_NAME#v}"
           printf 'tag=%s\n' "$TAG_NAME" >> "$GITHUB_OUTPUT"
           printf 'Latest release: %s\n' "$VERSION"
       - name: Download checksums
         id: checksums
+        shell: bash
         env:
           TAG: ${{ steps.github-release.outputs.tag }}
         run: |
+          set -euo pipefail
+
           BASE_URL="https://github.com/velikodniy/cgt-tool/releases/download/$TAG"
-          MAC_ARM_SHA256="$(curl -sL "$BASE_URL/cgt-tool-macos-aarch64.sha256")"
-          MAC_INTEL_SHA256="$(curl -sL "$BASE_URL/cgt-tool-macos-x86_64.sha256")"
-          LINUX_ARM_SHA256="$(curl -sL "$BASE_URL/cgt-tool-linux-aarch64.sha256")"
-          LINUX_INTEL_SHA256="$(curl -sL "$BASE_URL/cgt-tool-linux-x86_64.sha256")"
+          fetch_sha256() {
+            local asset="$1" sha
+            sha="$(
+              curl -fsSL --retry 3 --retry-all-errors \
+                --connect-timeout 20 --max-time 60 "$BASE_URL/$asset" | awk '{print $1}'
+            )"
+            if [[ ! "$sha" =~ ^[a-f0-9]{64}$ ]]; then
+              printf 'Invalid SHA-256 for %s: %s\n' "$asset" "$sha" >&2
+              return 1
+            fi
+            printf '%s' "$sha"
+          }
+
+          MAC_ARM_SHA256="$(fetch_sha256 "cgt-tool-macos-aarch64.sha256")"
+          MAC_INTEL_SHA256="$(fetch_sha256 "cgt-tool-macos-x86_64.sha256")"
+          LINUX_ARM_SHA256="$(fetch_sha256 "cgt-tool-linux-aarch64.sha256")"
+          LINUX_INTEL_SHA256="$(fetch_sha256 "cgt-tool-linux-x86_64.sha256")"
           {
-            echo "mac_arm=$MAC_ARM_SHA256"
-            echo "mac_intel=$MAC_INTEL_SHA256"
-            echo "linux_arm=$LINUX_ARM_SHA256"
-            echo "linux_intel=$LINUX_INTEL_SHA256"
+            printf 'mac_arm=%s\n' "$MAC_ARM_SHA256"
+            printf 'mac_intel=%s\n' "$MAC_INTEL_SHA256"
+            printf 'linux_arm=%s\n' "$LINUX_ARM_SHA256"
+            printf 'linux_intel=%s\n' "$LINUX_INTEL_SHA256"
           } >> "$GITHUB_OUTPUT"
       - name: Update formula
+        shell: bash
         env:
           TAG: ${{ steps.github-release.outputs.tag }}
           MAC_ARM_SHA256: ${{ steps.checksums.outputs.mac_arm }}
@@ -49,11 +84,14 @@ jobs:
           LINUX_ARM_SHA256: ${{ steps.checksums.outputs.linux_arm }}
           LINUX_INTEL_SHA256: ${{ steps.checksums.outputs.linux_intel }}
         run: |
-          sed -i "s|releases/download/v[0-9.]*/|releases/download/${TAG}/|g" Formula/cgt-tool.rb
+          set -euo pipefail
+
+          sed -i "s|releases/download/v[^/]*/|releases/download/${TAG}/|g" Formula/cgt-tool.rb
           sed -i "/cgt-tool-macos-aarch64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${MAC_ARM_SHA256}\"|}" Formula/cgt-tool.rb
           sed -i "/cgt-tool-macos-x86_64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${MAC_INTEL_SHA256}\"|}" Formula/cgt-tool.rb
           sed -i "/cgt-tool-linux-aarch64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${LINUX_ARM_SHA256}\"|}" Formula/cgt-tool.rb
           sed -i "/cgt-tool-linux-x86_64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${LINUX_INTEL_SHA256}\"|}" Formula/cgt-tool.rb
+          git diff --check -- Formula/cgt-tool.rb
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v7
         with:

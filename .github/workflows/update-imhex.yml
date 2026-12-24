@@ -2,7 +2,7 @@ name: Update ImHex Cask
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       force_validate:
@@ -10,6 +10,8 @@ on:
         required: false
         type: boolean
         default: false
+
+permissions: {}
 
 concurrency:
   group: update-imhex
@@ -28,7 +30,7 @@ jobs:
       sha256_intel: ${{ steps.release.outputs.sha256_intel }}
     steps:
       - name: Checkout tap repository without credentials
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Get latest ImHex release
@@ -141,21 +143,24 @@ jobs:
       contents: read
     steps:
       - name: Checkout tap repository without credentials
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@8f3d1ec8a696b3b9d9a6c3696b6c73033cab69e4 # main
+        uses: Homebrew/actions/setup-homebrew@2026.12.21.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Update cask
+        shell: bash
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
           SHA256_ARM64: ${{ needs.metadata.outputs.sha256_arm64 }}
           SHA256_INTEL: ${{ needs.metadata.outputs.sha256_intel }}
         run: python3 .github/scripts/update-imhex-cask.py "$VERSION" "$SHA256_ARM64" "$SHA256_INTEL"
       - name: Validate cask
+        shell: bash
         run: |
+          set -euo pipefail
           brew style Casks/imhex.rb
           brew livecheck --cask velikodniy/tap/imhex
           brew audit --cask --strict --online velikodniy/tap/imhex
@@ -171,8 +176,9 @@ jobs:
       contents: write
     steps:
       - name: Checkout tap repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@v7
       - name: Update cask
+        shell: bash
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
           SHA256_ARM64: ${{ needs.metadata.outputs.sha256_arm64 }}
@@ -181,6 +187,7 @@ jobs:
       - name: Verify constrained change
         shell: bash
         run: |
+          set -euo pipefail
           CHANGED_FILES="$(git status --short --untracked-files=all)"
           if [[ -n "$CHANGED_FILES" && "$CHANGED_FILES" != " M Casks/imhex.rb" ]]; then
             printf 'Unexpected working tree changes:\n%s\n' "$CHANGED_FILES" >&2
@@ -189,7 +196,7 @@ jobs:
           git diff --check -- Casks/imhex.rb
           git diff -- Casks/imhex.rb
       - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@4a55954c782fc1ea30b9056cd3e7a2b40ca8887d # v7
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "Update imhex to ${{ needs.metadata.outputs.version }}"
           file_pattern: Casks/imhex.rb

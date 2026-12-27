@@ -12,19 +12,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  metadata:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      base_blob: ${{ steps.npm-package.outputs.base_blob }}
+      version: ${{ steps.npm-package.outputs.version }}
+      tarball_url: ${{ steps.npm-package.outputs.tarball_url }}
+      sha256: ${{ steps.npm-package.outputs.sha256 }}
     steps:
-      - name: Checkout tap repository
+      - name: Checkout tap repository without credentials
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Get latest npm package
         id: npm-package
         shell: bash
         run: |
           set -euo pipefail
+          base_blob="$(git rev-parse HEAD:Formula/openspec.rb)"
+          printf 'base_blob=%s\n' "$base_blob" >> "$GITHUB_OUTPUT"
 
           PACKAGE_JSON="$(
             curl -fsSL --retry 3 --retry-all-errors \
@@ -66,21 +75,12 @@ jobs:
             printf 'sha256=%s\n' "$SHA256"
           } >> "$GITHUB_OUTPUT"
           printf 'Latest release: %s\n' "$VERSION"
-      - name: Update formula
-        shell: bash
-        env:
-          TARBALL_URL: ${{ steps.npm-package.outputs.tarball_url }}
-          SHA256: ${{ steps.npm-package.outputs.sha256 }}
-        run: |
-          set -euo pipefail
 
-          sed -i "s|^  url \"https://registry\.npmjs\.org/@fission-ai/openspec/-/openspec-[^\"]*\.tgz\"$|  url \"${TARBALL_URL}\"|" Formula/openspec.rb
-          sed -i "s|^  sha256 \"[a-f0-9]*\"$|  sha256 \"${SHA256}\"|" Formula/openspec.rb
-          git diff --check -- Formula/openspec.rb
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Update openspec to ${{ steps.npm-package.outputs.version }}"
-          file_pattern: Formula/openspec.rb
-          commit_user_name: github-actions[bot]
-          commit_user_email: github-actions[bot]@users.noreply.github.com
+  update:
+    needs: metadata
+    uses: ./.github/workflows/write-package.yml
+    permissions:
+      contents: write
+    with:
+      package: openspec
+      data: ${{ toJSON(needs.metadata.outputs) }}

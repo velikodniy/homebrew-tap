@@ -15,14 +15,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  metadata:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      base_blob: ${{ steps.github-release.outputs.base_blob }}
+      tag: ${{ steps.github-release.outputs.tag }}
+      mac_arm_sha256: ${{ steps.checksums.outputs.mac_arm }}
+      mac_intel_sha256: ${{ steps.checksums.outputs.mac_intel }}
+      linux_arm_sha256: ${{ steps.checksums.outputs.linux_arm }}
+      linux_intel_sha256: ${{ steps.checksums.outputs.linux_intel }}
     steps:
-      - name: Checkout tap repository
+      - name: Checkout tap repository without credentials
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Get latest GitHub release
         id: github-release
         shell: bash
@@ -30,6 +39,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          base_blob="$(git rev-parse HEAD:Formula/cgt-tool.rb)"
+          printf 'base_blob=%s\n' "$base_blob" >> "$GITHUB_OUTPUT"
 
           RELEASE_JSON="$(gh api repos/velikodniy/cgt-tool/releases/latest)"
           TAG_NAME="$(
@@ -75,27 +86,12 @@ jobs:
             printf 'linux_arm=%s\n' "$LINUX_ARM_SHA256"
             printf 'linux_intel=%s\n' "$LINUX_INTEL_SHA256"
           } >> "$GITHUB_OUTPUT"
-      - name: Update formula
-        shell: bash
-        env:
-          TAG: ${{ steps.github-release.outputs.tag }}
-          MAC_ARM_SHA256: ${{ steps.checksums.outputs.mac_arm }}
-          MAC_INTEL_SHA256: ${{ steps.checksums.outputs.mac_intel }}
-          LINUX_ARM_SHA256: ${{ steps.checksums.outputs.linux_arm }}
-          LINUX_INTEL_SHA256: ${{ steps.checksums.outputs.linux_intel }}
-        run: |
-          set -euo pipefail
 
-          sed -i "s|releases/download/v[^/]*/|releases/download/${TAG}/|g" Formula/cgt-tool.rb
-          sed -i "/cgt-tool-macos-aarch64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${MAC_ARM_SHA256}\"|}" Formula/cgt-tool.rb
-          sed -i "/cgt-tool-macos-x86_64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${MAC_INTEL_SHA256}\"|}" Formula/cgt-tool.rb
-          sed -i "/cgt-tool-linux-aarch64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${LINUX_ARM_SHA256}\"|}" Formula/cgt-tool.rb
-          sed -i "/cgt-tool-linux-x86_64/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${LINUX_INTEL_SHA256}\"|}" Formula/cgt-tool.rb
-          git diff --check -- Formula/cgt-tool.rb
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Update cgt-tool to ${{ steps.github-release.outputs.tag }}"
-          file_pattern: Formula/cgt-tool.rb
-          commit_user_name: github-actions[bot]
-          commit_user_email: github-actions[bot]@users.noreply.github.com
+  update:
+    needs: metadata
+    uses: ./.github/workflows/write-package.yml
+    permissions:
+      contents: write
+    with:
+      package: cgt-tool
+      data: ${{ toJSON(needs.metadata.outputs) }}

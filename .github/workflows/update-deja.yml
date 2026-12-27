@@ -26,10 +26,8 @@ jobs:
     permissions:
       contents: read
     outputs:
+      data: ${{ steps.diff.outputs.data }}
       changed: ${{ steps.diff.outputs.changed }}
-      tag: ${{ steps.release.outputs.tag }}
-      version: ${{ steps.release.outputs.version }}
-      sha256: ${{ steps.release.outputs.sha256 }}
     steps:
       - name: Checkout tap repository without credentials
         uses: actions/checkout@v7
@@ -88,19 +86,8 @@ jobs:
         id: diff
         shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          SHA256: ${{ steps.release.outputs.sha256 }}
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/update-deja-cask.py "$VERSION" "$SHA256"
-          if git diff --quiet -- Casks/deja.rb; then
-            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
-            printf 'Casks/deja.rb is already up to date.\n'
-          else
-            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
-            printf 'Casks/deja.rb has updates:\n'
-            git diff -- Casks/deja.rb
-          fi
+          UPDATE_DATA: ${{ toJSON(steps.release.outputs) }}
+        run: python3 .github/scripts/update-package.py prepare deja
 
   validate:
     needs: metadata
@@ -122,9 +109,8 @@ jobs:
       - name: Update cask
         shell: bash
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
-          SHA256: ${{ needs.metadata.outputs.sha256 }}
-        run: python3 .github/scripts/update-deja-cask.py "$VERSION" "$SHA256"
+          UPDATE_DATA: ${{ needs.metadata.outputs.data }}
+        run: python3 .github/scripts/update-package.py render deja
       - name: Validate cask
         shell: bash
         run: |
@@ -138,36 +124,9 @@ jobs:
       - metadata
       - validate
     if: needs.metadata.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    uses: ./.github/workflows/write-package.yml
     permissions:
       contents: write
-    steps:
-      - name: Checkout tap repository
-        uses: actions/checkout@v7
-        with:
-          ref: main
-      - name: Update cask
-        shell: bash
-        env:
-          VERSION: ${{ needs.metadata.outputs.version }}
-          SHA256: ${{ needs.metadata.outputs.sha256 }}
-        run: python3 .github/scripts/update-deja-cask.py "$VERSION" "$SHA256"
-      - name: Verify constrained change
-        shell: bash
-        run: |
-          set -euo pipefail
-          CHANGED_FILES="$(git status --short --untracked-files=all)"
-          if [[ -n "$CHANGED_FILES" && "$CHANGED_FILES" != " M Casks/deja.rb" ]]; then
-            printf 'Unexpected working tree changes:\n%s\n' "$CHANGED_FILES" >&2
-            exit 1
-          fi
-          git diff --check -- Casks/deja.rb
-          git diff -- Casks/deja.rb
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Update deja to ${{ needs.metadata.outputs.tag }}"
-          file_pattern: Casks/deja.rb
-          commit_user_name: github-actions[bot]
-          commit_user_email: github-actions[bot]@users.noreply.github.com
+    with:
+      package: deja
+      data: ${{ needs.metadata.outputs.data }}

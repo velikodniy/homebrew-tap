@@ -24,10 +24,8 @@ jobs:
     permissions:
       contents: read
     outputs:
+      data: ${{ steps.diff.outputs.data }}
       changed: ${{ steps.diff.outputs.changed }}
-      version: ${{ steps.release.outputs.version }}
-      sha256_arm64: ${{ steps.release.outputs.sha256_arm64 }}
-      sha256_intel: ${{ steps.release.outputs.sha256_intel }}
     steps:
       - name: Checkout tap repository without credentials
         uses: actions/checkout@v7
@@ -97,20 +95,8 @@ jobs:
         id: diff
         shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          SHA256_ARM64: ${{ steps.release.outputs.sha256_arm64 }}
-          SHA256_INTEL: ${{ steps.release.outputs.sha256_intel }}
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/update-rapidraw-cask.py "$VERSION" "$SHA256_ARM64" "$SHA256_INTEL"
-          if git diff --quiet -- Casks/rapidraw.rb; then
-            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
-            printf 'Casks/rapidraw.rb is already up to date.\n'
-          else
-            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
-            printf 'Casks/rapidraw.rb has updates:\n'
-            git diff -- Casks/rapidraw.rb
-          fi
+          UPDATE_DATA: ${{ toJSON(steps.release.outputs) }}
+        run: python3 .github/scripts/update-package.py prepare rapidraw
 
   validate:
     needs: metadata
@@ -132,10 +118,8 @@ jobs:
       - name: Update cask
         shell: bash
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
-          SHA256_ARM64: ${{ needs.metadata.outputs.sha256_arm64 }}
-          SHA256_INTEL: ${{ needs.metadata.outputs.sha256_intel }}
-        run: python3 .github/scripts/update-rapidraw-cask.py "$VERSION" "$SHA256_ARM64" "$SHA256_INTEL"
+          UPDATE_DATA: ${{ needs.metadata.outputs.data }}
+        run: python3 .github/scripts/update-package.py render rapidraw
       - name: Validate cask
         shell: bash
         run: |
@@ -149,37 +133,9 @@ jobs:
       - metadata
       - validate
     if: needs.metadata.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    uses: ./.github/workflows/write-package.yml
     permissions:
       contents: write
-    steps:
-      - name: Checkout tap repository
-        uses: actions/checkout@v7
-        with:
-          ref: main
-      - name: Update cask
-        shell: bash
-        env:
-          VERSION: ${{ needs.metadata.outputs.version }}
-          SHA256_ARM64: ${{ needs.metadata.outputs.sha256_arm64 }}
-          SHA256_INTEL: ${{ needs.metadata.outputs.sha256_intel }}
-        run: python3 .github/scripts/update-rapidraw-cask.py "$VERSION" "$SHA256_ARM64" "$SHA256_INTEL"
-      - name: Verify constrained change
-        shell: bash
-        run: |
-          set -euo pipefail
-          CHANGED_FILES="$(git status --short --untracked-files=all)"
-          if [[ -n "$CHANGED_FILES" && "$CHANGED_FILES" != " M Casks/rapidraw.rb" ]]; then
-            printf 'Unexpected working tree changes:\n%s\n' "$CHANGED_FILES" >&2
-            exit 1
-          fi
-          git diff --check -- Casks/rapidraw.rb
-          git diff -- Casks/rapidraw.rb
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Update rapidraw to ${{ needs.metadata.outputs.version }}"
-          file_pattern: Casks/rapidraw.rb
-          commit_user_name: github-actions[bot]
-          commit_user_email: github-actions[bot]@users.noreply.github.com
+    with:
+      package: rapidraw
+      data: ${{ needs.metadata.outputs.data }}

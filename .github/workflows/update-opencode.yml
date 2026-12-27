@@ -12,14 +12,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  metadata:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      base_blob: ${{ steps.github-release.outputs.base_blob }}
+      version: ${{ steps.github-release.outputs.version }}
+      sha_darwin_arm64: ${{ steps.github-release.outputs.sha_darwin_arm64 }}
+      sha_darwin_x64: ${{ steps.github-release.outputs.sha_darwin_x64 }}
+      sha_linux_arm64: ${{ steps.github-release.outputs.sha_linux_arm64 }}
+      sha_linux_x64: ${{ steps.github-release.outputs.sha_linux_x64 }}
     steps:
-      - name: Checkout tap repository
+      - name: Checkout tap repository without credentials
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Get latest GitHub release
         id: github-release
         shell: bash
@@ -27,6 +36,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          base_blob="$(git rev-parse HEAD:Formula/opencode.rb)"
+          printf 'base_blob=%s\n' "$base_blob" >> "$GITHUB_OUTPUT"
 
           RELEASE_JSON="$(gh api repos/anomalyco/opencode/releases/latest)"
           TAG_NAME="$(
@@ -70,27 +81,12 @@ jobs:
             printf 'sha_linux_arm64=%s\n' "$SHA_LINUX_ARM64"
             printf 'sha_linux_x64=%s\n' "$SHA_LINUX_X64"
           } >> "$GITHUB_OUTPUT"
-      - name: Update formula
-        shell: bash
-        env:
-          VERSION: ${{ steps.github-release.outputs.version }}
-          SHA_DARWIN_ARM64: ${{ steps.github-release.outputs.sha_darwin_arm64 }}
-          SHA_DARWIN_X64: ${{ steps.github-release.outputs.sha_darwin_x64 }}
-          SHA_LINUX_ARM64: ${{ steps.github-release.outputs.sha_linux_arm64 }}
-          SHA_LINUX_X64: ${{ steps.github-release.outputs.sha_linux_x64 }}
-        run: |
-          set -euo pipefail
 
-          sed -i "s|/v[^/]*/opencode-|/v${VERSION}/opencode-|g" Formula/opencode.rb
-          sed -i "/opencode-darwin-arm64.zip/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_DARWIN_ARM64}\"|}" Formula/opencode.rb
-          sed -i "/opencode-darwin-x64.zip/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_DARWIN_X64}\"|}" Formula/opencode.rb
-          sed -i "/opencode-linux-arm64.tar.gz/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_LINUX_ARM64}\"|}" Formula/opencode.rb
-          sed -i "/opencode-linux-x64.tar.gz/{n;s|sha256 \"[a-f0-9]*\"|sha256 \"${SHA_LINUX_X64}\"|}" Formula/opencode.rb
-          git diff --check -- Formula/opencode.rb
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Update opencode to ${{ steps.github-release.outputs.version }}"
-          file_pattern: Formula/opencode.rb
-          commit_user_name: github-actions[bot]
-          commit_user_email: github-actions[bot]@users.noreply.github.com
+  update:
+    needs: metadata
+    uses: ./.github/workflows/write-package.yml
+    permissions:
+      contents: write
+    with:
+      package: opencode
+      data: ${{ toJSON(needs.metadata.outputs) }}

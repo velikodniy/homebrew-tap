@@ -7,13 +7,12 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: publish
-  cancel-in-progress: false
-
 jobs:
   pr-pull:
-    if: contains(github.event.pull_request.labels.*.name, 'pr-pull')
+    if: github.event.label.name == 'pr-pull' && github.event.pull_request.base.ref == 'main'
+    concurrency:
+      group: tap-main-write
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -22,30 +21,70 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
+    env:
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      APPROVED_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@2026.12.21.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Switch to current main
+        run: git switch -C main origin/main
+
       - name: Set up git
         uses: Homebrew/actions/git-user-config@2026.12.21.1
 
+      - name: Recheck PR approval
+        id: approval
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          approved="$(
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" |
+              jq -r --arg head "$APPROVED_HEAD" '
+                .state == "open" and .base.ref == "main" and .head.sha == $head
+                and any(.labels[]; .name == "pr-pull")
+              '
+          )"
+          if [[ "$approved" != true ]]; then
+            echo "Skipping publication: PR #$PULL_REQUEST is no longer open and labeled at the approved revision."
+          fi
+          printf 'approved=%s\n' "$approved" >> "$GITHUB_OUTPUT"
+
       - name: Pull bottles
+        if: steps.approval.outputs.approved == 'true'
         shell: bash
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PULL_REQUEST: ${{ github.event.pull_request.number }}
-        run: brew pr-pull --debug --tap="$GITHUB_REPOSITORY" "$PULL_REQUEST"
+        run: |
+          base_sha="$(git rev-parse HEAD)"
+          GITHUB_SHA="$base_sha" brew pr-pull --debug --tap="$GITHUB_REPOSITORY" \
+            --head-sha="$APPROVED_HEAD" "$PULL_REQUEST"
 
       - name: Push commits
+        if: steps.approval.outputs.approved == 'true'
         uses: Homebrew/actions/git-try-push@2026.12.21.1
         with:
           branch: main
 
       - name: Delete branch
-        if: github.event.pull_request.head.repo.fork == false
+        if: steps.approval.outputs.approved == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: git push --delete origin "$BRANCH"
+        run: |
+          set -euo pipefail
+          ref="refs/heads/$BRANCH"
+          git push --force-with-lease="$ref:$APPROVED_HEAD" origin ":$ref" || {
+            status=$?
+            # A new commit invalidates the lease, not the completed publication.
+            head="$(git ls-remote --refs origin "$ref" | awk -v ref="$ref" '$2 == ref { print $1 }')"
+            if [[ -z "$head" || "$head" == "$APPROVED_HEAD" ]]; then
+              exit "$status"
+            fi
+            printf 'Skipping deletion of %s: branch moved to %s.\n' "$BRANCH" "$head"
+          }

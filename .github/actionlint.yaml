@@ -1,0 +1,6 @@
+paths:
+  # actionlint 1.7.12 lacks concurrency.queue (rhysd/actionlint#654).
+  # tests.yml validates the shared queue directly.
+  "**/.github/workflows/{publish,write-package}.yml":
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

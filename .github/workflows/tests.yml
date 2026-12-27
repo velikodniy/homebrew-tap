@@ -43,6 +43,13 @@ jobs:
       - name: Set up test-bot
         shell: bash
         run: brew test-bot --only-setup
+      - name: Validate the shared main write queue
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          policy='(.group == "tap-main-write" and .queue == "max" and (.cancel-in-progress // false) == false)'
+          yq -e ".jobs.pr-pull.concurrency | $policy" .github/workflows/publish.yml
+          yq -e ".jobs.write.concurrency | $policy" .github/workflows/write-package.yml
       - name: Validate tap syntax on Linux
         if: runner.os == 'Linux'
         shell: bash
